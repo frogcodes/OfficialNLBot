@@ -110,9 +110,9 @@ module.exports = {
     // Run immediately on bot start
     checkAnniversaries();
     scheduleMidnightCheck(client);
-    startAwardScheduler(client);
-    scheduleRosterUpload(client);
-    scheduleIllegalRosterCheck(client);
+    //startAwardScheduler(client);
+    //scheduleRosterUpload(client);
+    //scheduleIllegalRosterCheck(client);
 
     // Then every 24 hours
     setInterval(checkAnniversaries, 1000 * 60 * 60 * 24); // 24 hrs
