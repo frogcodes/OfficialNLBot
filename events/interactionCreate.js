@@ -474,7 +474,7 @@ async function handleFinalConfirmTrackers(interaction) {
       resource: { values: admitValues },
     });
 
-    await Promise.all(appendAdmissions);
+    await Promise.all([appendAdmissions]);
 
     // Clean up enrollment data
     await enrollmentTracker.delete(interaction.user.id);
