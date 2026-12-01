@@ -446,6 +446,36 @@ async function handleConfirmTrackers(interaction) {
 async function handleFinalConfirmTrackers(interaction) {
   await interaction.deferUpdate();
   try {
+    const state = await enrollmentTracker.get(interaction.user.id);
+    const finalTrackers = state?.reviewed || state?.trackers || [];
+
+    if (finalTrackers.length === 0) {
+      return await interaction.editReply({
+        content:
+          "❌ Your enrollment session expired or timed out. Click below to re-enter your tracker links and continue.",
+        components: [getRestartButton()],
+        embeds: [],
+      });
+    }
+
+    const authClient = await auth.getClient();
+    const admitValues = [
+      ["", interaction.user.id, "", "", "", ...finalTrackers],
+    ];
+
+    const playerID = String(interaction.user.id);
+
+    // Append to Admissions sheet
+    const appendAdmissions = sheets.spreadsheets.values.append({
+      auth: authClient,
+      spreadsheetId: SHEET_ID,
+      range: "Admissions!A1",
+      valueInputOption: "RAW",
+      resource: { values: admitValues },
+    });
+
+    await Promise.all(appendAdmissions);
+
     // Clean up enrollment data
     await enrollmentTracker.delete(interaction.user.id);
 
