@@ -444,6 +444,7 @@ async function handleConfirmTrackers(interaction) {
 }
 
 async function handleFinalConfirmTrackers(interaction) {
+  await interaction.deferUpdate();
   try {
     // Clean up enrollment data
     await enrollmentTracker.delete(interaction.user.id);
