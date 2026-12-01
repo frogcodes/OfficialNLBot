@@ -1,6 +1,8 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
 const fs = require("fs");
 const path = require("path");
+const esubCap = require("../../utils/esubCap.js");
+const subUpTracker = require("../../utils/subUpTracker.js");
 
 const teamRoles = {
   apex: "1181050438896844812",
@@ -18,19 +20,28 @@ const teamRoles = {
   betaFa: "1181050438787792917",
   alphaFa: "1181054419714977933",
   apexFa: "1181050438787792918",
+  Bears: "1181050438896844816",
   "Blue Jays": "1181050438909444126",
+  Capybaras: "1181050438909444118",
   Cardinals: "1181050438909444125",
   Cheetahs: "1181050438909444117",
+  Eagles: "1181050438896844818",
+  Elephants: "1181050438896844819",
+  Gorillas: "1272802875898204261",
   Huskies: "1336434110721163358",
   Kangaroos: "1181050438896844815",
   Lions: "1227739279359217767",
+  Lynx: "1272806442243592192",
   Narwhals: "1272804311688151162",
   Owls: "1181050438909444124",
+  Pandas: "1519127852291723304",
   Panthers: "1181050438909444119",
+  Penguins: "1519127879944900758",
   Raccoons: "1272804635136098345",
   Sharks: "1181050438909444122",
   Squirrels: "1181050438926209077",
   Stingrays: "1181050438909444120",
+  Turtles: "1181050438909444121",
   Whales: "1181050438909444123",
   Wolves: "1181050438896844817",
   Yetis: "1272803821709557820",
@@ -67,7 +78,7 @@ module.exports = {
 
     for (const [id, member] of guild.members.cache) {
       const rolesToRemove = allRoleIds.filter((roleId) =>
-        member.roles.cache.has(roleId)
+        member.roles.cache.has(roleId),
       );
 
       if (rolesToRemove.length === 0) continue;
@@ -133,8 +144,12 @@ module.exports = {
     logData.push(...roleRemovals);
     await fs.promises.writeFile(logFilePath, JSON.stringify(logData, null, 2));
 
+    // Reset the per-team/tier emergency-sub counts and per-player sub-up counts
+    esubCap.resetAll();
+    subUpTracker.resetAll();
+
     await interaction.editReply({
-      content: `✅ Season cleared! Processed ${guild.members.cache.size} members, removed ${roleRemovals.length} role assignments.`,
+      content: `✅ Season cleared! Processed ${guild.members.cache.size} members, removed ${roleRemovals.length} role assignments. Esub and sub-up counts reset.`,
     });
   },
 };
