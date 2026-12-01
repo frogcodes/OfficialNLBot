@@ -261,7 +261,9 @@ module.exports = {
 
       // Handle select menu interactions
       if (interaction.isStringSelectMenu()) {
-        console.log(`Unhandled select menu interaction: ${interaction.customId}`);
+        console.log(
+          `Unhandled select menu interaction: ${interaction.customId}`,
+        );
         return;
       }
 
@@ -390,8 +392,8 @@ async function handleModalSubmit(interaction) {
 
   try {
     switch (customId) {
-      case "social_modal":
-        return await handleSocialModal(interaction);
+      // case "social_modal":
+      //   return await handleSocialModal(interaction);
 
       case "add_tracker_modal":
         return await handleAddTrackerModal(interaction);
@@ -442,27 +444,70 @@ async function handleConfirmTrackers(interaction) {
 }
 
 async function handleFinalConfirmTrackers(interaction) {
-  const modal = new ModalBuilder()
-    .setCustomId("social_modal")
-    .setTitle("Enter Social Handles for NL use (optional)")
-    .addComponents(
-      new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId("twitter")
-          .setLabel("Twitter Handle (can leave blank)")
-          .setStyle(TextInputStyle.Short)
-          .setRequired(false),
-      ),
-      new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId("instagram")
-          .setLabel("Instagram Handle (can leave blank)")
-          .setStyle(TextInputStyle.Short)
-          .setRequired(false),
-      ),
-    );
+  try {
+    // Clean up enrollment data
+    await enrollmentTracker.delete(interaction.user.id);
 
-  return await interaction.showModal(modal);
+    // Update user roles
+    try {
+      await interaction.member.roles.add(ENROLLED_ROLE_ID);
+      await interaction.member.roles.remove(NEW_PERSON_ROLE_ID);
+      await interaction.member.roles.remove(PREVIOUS_ENROLLEE_ROLE_ID);
+    } catch (roleError) {
+      console.error("Error updating roles:", roleError);
+    }
+
+    //autoSalary(interaction.member.id).catch((err) => {
+    //  console.error("autoSalary error:", err);
+    //});
+
+    return await interaction.editReply({
+      content: `✅ Enrollment submitted successfully!\nYou have been assigned the enrolled role. Welcome to Nature League!`,
+      components: [],
+      embeds: [],
+    });
+  } catch (error) {
+    console.error("Error during enrollment submission:", error);
+
+    // Notify admin
+    try {
+      const adminUser = await interaction.client.users.fetch(DEV_USER_ID);
+      await adminUser.send(
+        `Error during enrollment for ${interaction.user.tag} (${interaction.user.id}):\n\`\`\`${error.message}\`\`\`\n${error.stack}`,
+      );
+    } catch (dmError) {
+      console.error("Could not DM admin:", dmError);
+    }
+
+    return await interaction.editReply({
+      content:
+        "❌ There was an error processing your enrollment. An admin has been notified. Please try again or contact an admin directly.",
+      components: [],
+      embeds: [],
+    });
+  }
+  // remove social modal system
+  // const modal = new ModalBuilder()
+  //   .setCustomId("social_modal")
+  //   .setTitle("Enter Social Handles for NL use (optional)")
+  //   .addComponents(
+  //     new ActionRowBuilder().addComponents(
+  //       new TextInputBuilder()
+  //         .setCustomId("twitter")
+  //         .setLabel("Twitter Handle (can leave blank)")
+  //         .setStyle(TextInputStyle.Short)
+  //         .setRequired(false),
+  //     ),
+  //     new ActionRowBuilder().addComponents(
+  //       new TextInputBuilder()
+  //         .setCustomId("instagram")
+  //         .setLabel("Instagram Handle (can leave blank)")
+  //         .setStyle(TextInputStyle.Short)
+  //         .setRequired(false),
+  //     ),
+  //   );
+
+  // return await interaction.showModal(modal);
 }
 
 async function handleReviewTrackers(interaction) {
@@ -755,78 +800,78 @@ async function handleTrackerValid(interaction) {
 
 // Modal handler functions
 async function handleSocialModal(interaction) {
-  await interaction.deferUpdate();
+  // await interaction.deferUpdate();
 
   try {
-    const twitter = interaction.fields.getTextInputValue("twitter") || "N/A";
-    const instagram =
-      interaction.fields.getTextInputValue("instagram") || "N/A";
+    //   const twitter = interaction.fields.getTextInputValue("twitter") || "N/A";
+    //   const instagram =
+    //     interaction.fields.getTextInputValue("instagram") || "N/A";
 
-    const state = await enrollmentTracker.get(interaction.user.id);
-    const finalTrackers = state?.reviewed || state?.trackers || [];
+    //   const state = await enrollmentTracker.get(interaction.user.id);
+    //   const finalTrackers = state?.reviewed || state?.trackers || [];
 
-    if (finalTrackers.length === 0) {
-      return await interaction.editReply({
-        content:
-          "❌ Your enrollment session expired or timed out. Click below to re-enter your tracker links and continue.",
-        components: [getRestartButton()],
-        embeds: [],
-      });
-    }
+    //   if (finalTrackers.length === 0) {
+    //     return await interaction.editReply({
+    //       content:
+    //         "❌ Your enrollment session expired or timed out. Click below to re-enter your tracker links and continue.",
+    //       components: [getRestartButton()],
+    //       embeds: [],
+    //     });
+    //   }
 
-    const authClient = await auth.getClient();
-    const admitValues = [
-      ["", interaction.user.id, "", "", "", ...finalTrackers],
-    ];
-    const dbValues = [
-      [interaction.user.id, twitter, instagram, ...finalTrackers],
-    ];
-    const playerID = String(interaction.user.id);
+    //   const authClient = await auth.getClient();
+    //   const admitValues = [
+    //     ["", interaction.user.id, "", "", "", ...finalTrackers],
+    //   ];
+    //   const dbValues = [
+    //     [interaction.user.id, twitter, instagram, ...finalTrackers],
+    //   ];
+    //   const playerID = String(interaction.user.id);
 
-    // Append to Admissions sheet
-    const appendAdmissions = sheets.spreadsheets.values.append({
-      auth: authClient,
-      spreadsheetId: SHEET_ID,
-      range: "Admissions!A1",
-      valueInputOption: "RAW",
-      resource: { values: admitValues },
-    });
+    //   // Append to Admissions sheet
+    //   const appendAdmissions = sheets.spreadsheets.values.append({
+    //     auth: authClient,
+    //     spreadsheetId: SHEET_ID,
+    //     range: "Admissions!A1",
+    //     valueInputOption: "RAW",
+    //     resource: { values: admitValues },
+    //   });
 
-    // Read Database sheet to find player row
-    const readRes = await sheets.spreadsheets.values.get({
-      auth: authClient,
-      spreadsheetId: DB_ID,
-      range: "Database!A:A",
-    });
+    //   // Read Database sheet to find player row
+    //   const readRes = await sheets.spreadsheets.values.get({
+    //     auth: authClient,
+    //     spreadsheetId: DB_ID,
+    //     range: "Database!A:A",
+    //   });
 
-    const rows = readRes.data.values || [];
-    const rowIndex = rows.findIndex((row) => String(row[0]) === playerID);
+    //   const rows = readRes.data.values || [];
+    //   const rowIndex = rows.findIndex((row) => String(row[0]) === playerID);
 
-    let updateOrAppendDb;
-    if (rowIndex === -1) {
-      // ID not found → append new row
-      updateOrAppendDb = sheets.spreadsheets.values.append({
-        auth: authClient,
-        spreadsheetId: DB_ID,
-        range: "Database!A1",
-        valueInputOption: "RAW",
-        resource: { values: dbValues },
-      });
-    } else {
-      // ID found → update that row
-      const sheetRow = rowIndex + 1;
-      const range = `Database!A${sheetRow}:Z${sheetRow}`;
-      updateOrAppendDb = sheets.spreadsheets.values.update({
-        auth: authClient,
-        spreadsheetId: DB_ID,
-        range,
-        valueInputOption: "RAW",
-        resource: { values: dbValues },
-      });
-    }
+    //   let updateOrAppendDb;
+    //   if (rowIndex === -1) {
+    //     // ID not found → append new row
+    //     updateOrAppendDb = sheets.spreadsheets.values.append({
+    //       auth: authClient,
+    //       spreadsheetId: DB_ID,
+    //       range: "Database!A1",
+    //       valueInputOption: "RAW",
+    //       resource: { values: dbValues },
+    //     });
+    //   } else {
+    //     // ID found → update that row
+    //     const sheetRow = rowIndex + 1;
+    //     const range = `Database!A${sheetRow}:Z${sheetRow}`;
+    //     updateOrAppendDb = sheets.spreadsheets.values.update({
+    //       auth: authClient,
+    //       spreadsheetId: DB_ID,
+    //       range,
+    //       valueInputOption: "RAW",
+    //       resource: { values: dbValues },
+    //     });
+    //   }
 
-    // Run both operations in parallel
-    await Promise.all([appendAdmissions, updateOrAppendDb]);
+    //   // Run both operations in parallel
+    //   await Promise.all([appendAdmissions, updateOrAppendDb]);
 
     // Clean up enrollment data
     await enrollmentTracker.delete(interaction.user.id);
