@@ -6,9 +6,9 @@ const { changePlayerBalance } = require("../utils/balanceManager");
 const TIERS = [
   { chance: 0.001, coins: 100_000_000 },
   { chance: 0.01, coins: 100_000 },
-  { chance: 0.1, coins: 10_000 },
-  { chance: 1, coins: 100 },
-  { chance: 10, coins: 1 },
+  { chance: 0.5, coins: 10_000 },
+  { chance: 5, coins: 100 },
+  { chance: 50, coins: 1 },
 ];
 
 const ANNOUNCE_AT = 10_000;
