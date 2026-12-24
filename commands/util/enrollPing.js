@@ -9,12 +9,6 @@ const {
 // pinged.
 const ENROLLED_ROLE_ID = "1337883747629928611";
 
-// The call-to-action sent with each batch of pings. Edit freely.
-const ENROLL_MESSAGE =
-  "📋 **Nature League enrollment is open!**\n" +
-  "You're not enrolled yet — run `/enroll` to submit your tracker(s) and sign up for the season.\n" +
-  "Need help? Open an admissions ticket: https://discord.com/channels/1181050438750060584/1238989734886244352";
-
 // How many users to @-mention per message. Kept well under Discord's 2000-char
 // limit and its 100-mention-per-message ping cap.
 const MENTIONS_PER_MESSAGE = 1;
@@ -97,7 +91,7 @@ module.exports = {
         const mentions = chunks[i].map((id) => `<@${id}>`).join(" ");
 
         await channel.send({
-          content: `${ENROLL_MESSAGE}\n\n${mentions}`,
+          content: `Hey ${mentions}! 🦋\nWe noticed you haven't enrolled for Season 7 of Nature League yet! We're only a few weeks away from getting back into league play, and we'd love to have you join us.\nMake sure to head over to <#1222700404572164126> and secure your opportunity to compete. We've got an exciting season ahead, and we hope to see you there! 🐸 🦩`,
           // Only ping the listed users — never roles or @everyone.
           allowedMentions: { users: chunks[i] },
         });
