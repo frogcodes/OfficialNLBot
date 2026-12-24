@@ -13,7 +13,7 @@ const PLAYER_SKIP_ROLE_ID = "1337882326566440960"; // Processed role
 // Default tab holding the "Discord Name" / "Salary" list. Override per run with
 // the `tab` command option. The Discord Name and Salary columns are detected
 // from the header row, so their exact column letters don't matter.
-const DEFAULT_TAB = "Admissions";
+const DEFAULT_TAB = "Sal Announcement or some";
 
 // Pause between announcements so a bulk run doesn't trip Discord's rate limits.
 const DELAY_BETWEEN = 4000;
@@ -97,13 +97,15 @@ module.exports = {
       let nameCol = -1;
       let salCol = -1;
       for (let r = 0; r < rows.length; r++) {
-        const cells = rows[r].map((c) => String(c || "").trim().toLowerCase());
+        const cells = rows[r].map((c) =>
+          String(c || "")
+            .trim()
+            .toLowerCase(),
+        );
         const n = cells.findIndex(
           (c) => c.includes("discord") || c === "name" || c.includes("name"),
         );
-        const s = cells.findIndex(
-          (c) => c.includes("salary") || c === "sal",
-        );
+        const s = cells.findIndex((c) => c.includes("salary") || c === "sal");
         if (n !== -1 && s !== -1) {
           headerRowIdx = r;
           nameCol = n;
@@ -234,9 +236,7 @@ module.exports = {
       try {
         await interaction.editReply({ content: summary });
       } catch {
-        await interaction.channel.send(
-          `<@${interaction.user.id}>\n${summary}`,
-        );
+        await interaction.channel.send(`<@${interaction.user.id}>\n${summary}`);
       }
     } catch (error) {
       console.error("Error in sal-announce-sheet command:", error);
