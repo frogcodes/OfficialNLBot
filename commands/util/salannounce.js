@@ -86,36 +86,84 @@ module.exports = {
     let tierRoleToGive = leagueRoles[tier];
     let FArole = faRoles[tier];
 
-    await player.roles.add(rfaRole);
+    // ── PRE-DRAFT (current): give the tier FA role (not RFA), the tier league
+    //    role, and Processed; clear the no-requirements role. ──────────────
+    await player.roles.add(FArole);
     await player.roles.add(PROCESSED_ROLE);
     await player.roles.add(tierRoleToGive);
     await player.roles.remove(noReqsRole);
-    //await player.roles.add(FArole);
 
-    // Compute the next Monday in ET (not the host's local zone) so the RFA date
-    // is correct regardless of the server's timezone (the Pi runs in UTC).
-    const nowET = DateTime.now().setZone("America/New_York").startOf("day");
-    const daysUntilMonday = (8 - nowET.weekday) % 7 || 7; // always the *next* Monday
-    const nextMonday = nowET.plus({ days: daysUntilMonday });
+    // ── IN-SEASON (RFA) alternative — comment out the FA block above and
+    //    uncomment this to give the RFA role instead: ──────────────────────
+    // await player.roles.add(rfaRole);
+    // await player.roles.add(PROCESSED_ROLE);
+    // await player.roles.add(tierRoleToGive);
+    // await player.roles.remove(noReqsRole);
 
-    // Format as MM/DD with leading zeros
-    const formatted = nextMonday.toFormat("MM/dd");
+    // ── PRE-DRAFT (current): "<sal> | <name> | FA" ─────────────────────────
+    // Preserve any trailing 🌟/🏆 emojis. Re-running is safe: strip a prior
+    // "<sal> | " prefix and any trailing "FA" / "RFA MM/DD" tag first.
+    let raw = player.displayName;
 
-    // Remove any existing RFA tag, preserve everything else
-    const withoutRFA = player.displayName.replace(
-      /\s*RFA\s*\d{2}\/\d{2}\s*/,
-      "",
-    );
+    // Pull off trailing award emojis so they stay at the very end.
+    const emojiMatch = raw.match(/\s*([🌟🏆]+)\s*$/u);
+    const trailingEmojis = emojiMatch ? emojiMatch[1] : "";
+    if (emojiMatch) raw = raw.slice(0, emojiMatch.index);
 
-    // Extract base name and trailing emojis
-    const match = withoutRFA.match(/^(.*?)\s*([🌟🏆]+)?\s*$/);
-    const baseName = match ? match[1].trim() : withoutRFA.trim();
-    const trailingEmojis = match && match[2] ? match[2] : "";
+    // Split on "|" and clean each segment.
+    let parts = raw
+      .split("|")
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-    // Build new nickname
+    // Drop a leading pure-number segment (an existing salary prefix).
+    if (parts.length > 1 && /^\d+$/.test(parts[0])) parts.shift();
 
-    //const newNickname = `${baseName} | FA${trailingEmojis ? " " + trailingEmojis : ""}`; // for pre draft
-    const newNickname = `${baseName} | RFA ${formatted}${trailingEmojis ? " " + trailingEmojis : ""}`;
+    // Drop trailing FA / RFA tags (e.g. "FA", "RFA", "RFA 12/29").
+    while (
+      parts.length > 1 &&
+      /^(FA|RFA(\s*\d{1,2}\/\d{1,2})?)$/i.test(parts[parts.length - 1])
+    ) {
+      parts.pop();
+    }
+
+    const baseName = parts.join(" | ").trim() || raw.trim();
+
+    // Prefer "<sal> | <name> | FA". If the salary prefix pushes it past
+    // Discord's 32-char nickname limit, drop the salary rather than shortening
+    // the name; only trim the name as a last resort if it's still too long.
+    const suffix = ` | FA`;
+    const emojiSuffix = trailingEmojis ? ` ${trailingEmojis}` : "";
+    const withSal = `${sal} | ${baseName}${suffix}${emojiSuffix}`;
+    const noSal = `${baseName}${suffix}${emojiSuffix}`;
+
+    let newNickname;
+    if (withSal.length <= 32) {
+      newNickname = withSal;
+    } else if (noSal.length <= 32) {
+      newNickname = noSal;
+    } else {
+      const maxNameLen = 32 - suffix.length - emojiSuffix.length;
+      const trimmed =
+        maxNameLen > 0 ? baseName.slice(0, maxNameLen).trim() : baseName;
+      newNickname = `${trimmed}${suffix}${emojiSuffix}`;
+    }
+
+    // ── IN-SEASON (RFA) alternative — comment out the pre-draft nickname above
+    //    and uncomment this to switch back to "<name> | RFA MM/DD": ──────────
+    // const nowET = DateTime.now().setZone("America/New_York").startOf("day");
+    // const daysUntilMonday = (8 - nowET.weekday) % 7 || 7; // next Monday
+    // const nextMonday = nowET.plus({ days: daysUntilMonday });
+    // const formatted = nextMonday.toFormat("MM/dd");
+    // const withoutRFA = player.displayName.replace(
+    //   /\s*RFA\s*\d{2}\/\d{2}\s*/,
+    //   "",
+    // );
+    // const rfaMatch = withoutRFA.match(/^(.*?)\s*([🌟🏆]+)?\s*$/u);
+    // const rfaBase = rfaMatch ? rfaMatch[1].trim() : withoutRFA.trim();
+    // const rfaEmojis = rfaMatch && rfaMatch[2] ? rfaMatch[2] : "";
+    // const newNickname = `${rfaBase} | RFA ${formatted}${rfaEmojis ? " " + rfaEmojis : ""}`;
+
     try {
       await player.setNickname(newNickname);
     } catch (err) {
