@@ -76,13 +76,17 @@ module.exports = {
 
     const tab = interaction.options.getString("tab") || DEFAULT_TAB;
 
+    // A1 notation requires the sheet name wrapped in single quotes when it
+    // contains spaces/special chars; internal single quotes are doubled.
+    const quotedTab = `'${tab.replace(/'/g, "''")}'`;
+
     try {
       const authClient = await auth.getClient();
       const sheets = google.sheets({ version: "v4", auth: authClient });
 
       const resp = await sheets.spreadsheets.values.get({
         spreadsheetId: SHEET_ID,
-        range: `${tab}!A:Z`,
+        range: `${quotedTab}!A:Z`,
       });
 
       const rows = resp.data.values || [];
