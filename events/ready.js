@@ -111,7 +111,7 @@ module.exports = {
     checkAnniversaries();
     scheduleMidnightCheck(client);
     //startAwardScheduler(client);
-    //scheduleRosterUpload(client);
+    scheduleRosterUpload(client);
     //scheduleIllegalRosterCheck(client);
 
     // Then every 24 hours
