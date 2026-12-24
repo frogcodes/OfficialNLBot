@@ -69,7 +69,7 @@ module.exports = {
 
       // Members who can see the channel, minus bots and already-enrolled people.
       const targets = channel.members.filter(
-        (m) => m.user.id == "592025951857147904", //!m.user.bot && !m.roles.cache.has(ENROLLED_ROLE_ID),
+        (m) => !m.user.bot && !m.roles.cache.has(ENROLLED_ROLE_ID),
       );
 
       if (targets.size === 0) {
