@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
 const { google } = require("googleapis");
+const fs = require("fs");
+const path = require("path");
 const { announceSalary } = require("./salannounce.js");
 
 // ─── CONFIG ──────────────────────────────────────────────────────────────────
@@ -17,6 +19,11 @@ const DEFAULT_TAB = "Sal Announcement or some";
 
 // Pause between announcements so a bulk run doesn't trip Discord's rate limits.
 const DELAY_BETWEEN = 4000;
+
+// playerMMRs.json maps player ID → salary and feeds the daily tier-adjust job.
+// announceSalary() already records everyone it announces; we use this to
+// backfill already-processed players who were skipped (see the skip branch).
+const PLAYER_MMRS_PATH = path.join(__dirname, "../../data/playerMMRs.json");
 // ─────────────────────────────────────────────────────────────────────────────
 
 const auth = new google.auth.GoogleAuth({
@@ -164,8 +171,19 @@ module.exports = {
         byUsername.set(m.user.username.toLowerCase(), m);
       });
 
+      // Snapshot of who's already recorded in playerMMRs.json, so we only
+      // backfill skipped (already-processed) players who are missing from it.
+      let existingMMRs = {};
+      try {
+        existingMMRs = JSON.parse(
+          await fs.promises.readFile(PLAYER_MMRS_PATH, "utf8"),
+        );
+      } catch {}
+      const backfillMMRs = {}; // id -> sal, flushed to disk after the loop
+
       const announced = [];
       const skippedPlayers = [];
+      const backfilled = [];
       const skippedNoSal = [];
       const notFound = [];
       const badRows = [];
@@ -187,9 +205,15 @@ module.exports = {
           continue;
         }
 
-        // Already a player → do nothing.
+        // Already a player → don't re-announce. But make sure the daily
+        // tier-adjust job has their salary: record it if they're not already
+        // in playerMMRs.json.
         if (member.roles.cache.has(PLAYER_SKIP_ROLE_ID)) {
           skippedPlayers.push(entry.name);
+          if (!(member.id in existingMMRs) && !(member.id in backfillMMRs)) {
+            backfillMMRs[member.id] = entry.sal;
+            backfilled.push(`${entry.name} — ${entry.sal}`);
+          }
           continue;
         }
 
@@ -208,6 +232,30 @@ module.exports = {
         await delay(DELAY_BETWEEN);
       }
 
+      // Flush backfilled salaries for skipped players. Re-read fresh first so
+      // we don't clobber the entries announceSalary() wrote during the loop,
+      // and still only add IDs that aren't already present.
+      if (Object.keys(backfillMMRs).length) {
+        let current = {};
+        try {
+          current = JSON.parse(
+            await fs.promises.readFile(PLAYER_MMRS_PATH, "utf8"),
+          );
+        } catch {}
+        for (const [id, sal] of Object.entries(backfillMMRs)) {
+          if (!(id in current)) current[id] = sal;
+        }
+        try {
+          await fs.promises.writeFile(
+            PLAYER_MMRS_PATH,
+            JSON.stringify(current, null, 2),
+          );
+        } catch (err) {
+          console.error("[sal-announce-sheet] failed writing playerMMRs:", err);
+          errors.push(`playerMMRs write: ${err.message}`);
+        }
+      }
+
       // Build a compact summary (lists truncated to keep under Discord limits).
       const cap = (arr, n = 25) =>
         arr.length > n
@@ -218,6 +266,7 @@ module.exports = {
         `**Sal-announce sheet run complete** (tab "${tab}")`,
         `✅ Announced: **${announced.length}**`,
         `⏭️ Skipped (already players): **${skippedPlayers.length}**`,
+        `💾 Backfilled MMR (skipped, were missing): **${backfilled.length}**`,
         `⏭️ Skipped (No Sal / blank): **${skippedNoSal.length}**`,
         `❓ Not found in server: **${notFound.length}**`,
         `⚠️ Bad salary rows: **${badRows.length}**`,
@@ -226,6 +275,8 @@ module.exports = {
       if (announced.length) lines.push(`\n**Announced:** ${cap(announced)}`);
       if (skippedPlayers.length)
         lines.push(`**Skipped (players):** ${cap(skippedPlayers)}`);
+      if (backfilled.length)
+        lines.push(`**Backfilled MMR:** ${cap(backfilled)}`);
       if (skippedNoSal.length)
         lines.push(`**Skipped (No Sal):** ${cap(skippedNoSal)}`);
       if (notFound.length) lines.push(`**Not found:** ${cap(notFound)}`);
