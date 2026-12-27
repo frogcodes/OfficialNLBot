@@ -6,6 +6,34 @@ const ADMISSIONS_ROLE_ID = "1181050438926209082"; // admissions role ID
 const CAREER_WINS_TARGET = 1000;
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Maps a sal-note tier label (as autoSal emits it, e.g. "current season",
+// "past 2") to the reader-friendly window shown to the player.
+const TIER_LABELS = {
+  "current season": "current season",
+  "past 2": "past 2 seasons",
+  "past 3": "past 3 seasons",
+  "past 5": "past 5 seasons",
+};
+
+/**
+ * Turn the sal-note closest-tier string (e.g. "170/300 current season") into a
+ * single player-facing games line. Falls back to echoing the raw text if it
+ * isn't in the expected "<have>/<need> <label>" shape.
+ */
+function formatGamesLine(raw) {
+  const m = String(raw)
+    .trim()
+    .match(/^(\d+)\s*\/\s*(\d+)\s*(.*)$/);
+  if (!m) {
+    return `• ${String(raw).trim()} combined 2s + 3s games`;
+  }
+  const [, have, need, labelRaw] = m;
+  const key = labelRaw.trim().toLowerCase();
+  const readable = TIER_LABELS[key] || labelRaw.trim();
+  const window = readable ? ` (${readable})` : "";
+  return `• ${have} of ${need} combined 2s + 3s games${window}`;
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("requirements-ping")
@@ -20,17 +48,9 @@ module.exports = {
     )
     .addStringOption((option) =>
       option
-        .setName("current-season")
+        .setName("games")
         .setDescription(
-          "Current season games still needed, e.g. 71/100 (optional)",
-        )
-        .setRequired(false),
-    )
-    .addStringOption((option) =>
-      option
-        .setName("past-5")
-        .setDescription(
-          "Combined 2s+3s games over past 5 seasons, e.g. 543/800 or 543/1000 (optional)",
+          'Closest games tier from the sal note, e.g. "170/300 current season" (optional)',
         )
         .setRequired(false),
     )
@@ -73,21 +93,15 @@ module.exports = {
     }
 
     const player = interaction.options.getUser("player");
-    const currentSeason = interaction.options.getString("current-season");
-    const past5 = interaction.options.getString("past-5");
+    const games = interaction.options.getString("games");
     const winsNeeded = interaction.options.getInteger("wins-needed");
     const invalidTrackers = interaction.options.getString("invalid-trackers");
 
     // Build the list of requirements based on what was provided
     const lines = [];
 
-    if (currentSeason) {
-      lines.push(
-        `• ${currentSeason} competitive games this current season in one mode (2s or 3s)`,
-      );
-    }
-    if (past5) {
-      lines.push(`• ${past5} combined 2s and 3s games in the past 5 seasons`);
+    if (games) {
+      lines.push(formatGamesLine(games));
     }
     if (winsNeeded !== null && winsNeeded !== undefined) {
       lines.push(
@@ -103,7 +117,7 @@ module.exports = {
     if (lines.length === 0) {
       return interaction.editReply({
         content:
-          "Please provide at least one requirement (current season, past 5, wins needed, or invalid trackers).",
+          "Please provide at least one requirement (games, wins needed, or invalid trackers).",
       });
     }
 
