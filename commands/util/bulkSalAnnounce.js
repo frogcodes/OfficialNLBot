@@ -182,6 +182,7 @@ module.exports = {
       const backfillMMRs = {}; // id -> sal, flushed to disk after the loop
 
       const announced = [];
+      const reannounced = [];
       const skippedPlayers = [];
       const backfilled = [];
       const skippedNoSal = [];
@@ -205,12 +206,38 @@ module.exports = {
           continue;
         }
 
-        // Already a player → don't re-announce. But make sure the daily
-        // tier-adjust job has their salary: record it if they're not already
-        // in playerMMRs.json.
+        // Already a player. Normally we don't re-announce, but if the sheet
+        // salary differs from what's on record in playerMMRs.json, re-announce
+        // so their roles/tier and stored MMR update to the new value.
         if (member.roles.cache.has(PLAYER_SKIP_ROLE_ID)) {
+          const hasRecord = member.id in existingMMRs;
+          const recorded = hasRecord ? Number(existingMMRs[member.id]) : null;
+
+          if (hasRecord && Number.isFinite(recorded) && recorded !== entry.sal) {
+            try {
+              const { tier } = await announceSalary(
+                interaction.guild,
+                member,
+                entry.sal,
+              );
+              reannounced.push(
+                `${entry.name} — ${recorded} → ${entry.sal} (${tier})`,
+              );
+              // announceSalary() rewrites playerMMRs on disk; keep our
+              // in-loop snapshot in sync for any duplicate rows.
+              existingMMRs[member.id] = entry.sal;
+            } catch (err) {
+              console.error(`[sal-announce-sheet] re-announce ${entry.name}:`, err);
+              errors.push(`${entry.name}: ${err.message}`);
+            }
+            await delay(DELAY_BETWEEN);
+            continue;
+          }
+
+          // Same salary (or no numeric record yet) → skip. Backfill the daily
+          // tier-adjust job's record if they're missing from playerMMRs.json.
           skippedPlayers.push(entry.name);
-          if (!(member.id in existingMMRs) && !(member.id in backfillMMRs)) {
+          if (!hasRecord && !(member.id in backfillMMRs)) {
             backfillMMRs[member.id] = entry.sal;
             backfilled.push(`${entry.name} — ${entry.sal}`);
           }
@@ -265,6 +292,7 @@ module.exports = {
       const lines = [
         `**Sal-announce sheet run complete** (tab "${tab}")`,
         `✅ Announced: **${announced.length}**`,
+        `🔁 Re-announced (salary changed): **${reannounced.length}**`,
         `⏭️ Skipped (already players): **${skippedPlayers.length}**`,
         `💾 Backfilled MMR (skipped, were missing): **${backfilled.length}**`,
         `⏭️ Skipped (No Sal / blank): **${skippedNoSal.length}**`,
@@ -273,6 +301,8 @@ module.exports = {
         `❌ Errors: **${errors.length}**`,
       ];
       if (announced.length) lines.push(`\n**Announced:** ${cap(announced)}`);
+      if (reannounced.length)
+        lines.push(`**Re-announced:** ${cap(reannounced)}`);
       if (skippedPlayers.length)
         lines.push(`**Skipped (players):** ${cap(skippedPlayers)}`);
       if (backfilled.length)
